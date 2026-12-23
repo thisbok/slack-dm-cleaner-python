@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slack DM 정리</title>
+<style>
+:root { color-scheme: light dark;
+  --bg: light-dark(#f4f5f3, #191b1a); --panel: light-dark(#fff, #222524);
+  --text: light-dark(#1d2321, #e6e9e7); --muted: light-dark(#5f6a66, #9aa5a0);
+  --line: light-dark(#dcdfdc, #363b39); --accent: light-dark(#17695a, #6cc5b0);
+  --on-accent: light-dark(#fff, #10201c); --hover: light-dark(#edf2f0, #2b302e);
+  --danger: light-dark(#b3261e, #f08a80); --on-danger: light-dark(#fff, #2a0d0a); }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; height: 100vh; display: grid; grid-template: auto 1fr / 320px 1fr;
+  font: 14px/1.5 -apple-system, "Apple SD Gothic Neo", sans-serif; background: var(--bg); color: var(--text); }
+header { grid-column: 1 / -1; display: flex; gap: 12px; align-items: center; padding: 10px 20px;
+  background: var(--panel); border-bottom: 1px solid var(--line); }
+h1 { font-size: 16px; margin: 0; }
+.muted { color: var(--muted); }
+aside { display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-right: 1px solid var(--line); }
+.tools { padding: 12px 16px; display: grid; gap: 8px; border-bottom: 1px solid var(--line); }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.grow { flex: 1; min-width: 0; }
+input:not([type=checkbox]), select, button { font: inherit; color: inherit; background: var(--panel);
+  border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; }
+input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; flex: none; }
+button { cursor: pointer; } button:hover:not(:disabled) { background: var(--hover); }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+button.danger { background: var(--danger); border-color: var(--danger); color: var(--on-danger); font-weight: 600; }
+button.primary:hover:not(:disabled), button.danger:hover:not(:disabled) { filter: brightness(1.1); background: revert-layer; }
+button.primary:hover:not(:disabled) { background: var(--accent); } button.danger:hover:not(:disabled) { background: var(--danger); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#dms { overflow: auto; flex: 1; padding: 6px 8px; }
+#dms label, .msg { display: flex; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+#dms label:hover, .msg:hover { background: var(--hover); }
+.name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.count { display: block; font-size: 12px; color: var(--muted); }
+.badge { font-size: 12px; padding: 2px 10px; border-radius: 99px; border: 1px solid var(--accent); color: var(--accent); flex: none; }
+.badge.bad { border-color: var(--danger); color: var(--danger); }
+.tag { font-size: 12px; color: var(--muted); flex: none; }
+main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+main > .tools { padding: 12px 20px; background: var(--panel); }
+#results { flex: 1; overflow: auto; padding: 16px 20px; }
+.empty { max-width: 46ch; margin: 12vh auto 0; text-align: center; color: var(--muted); }
+.group { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 10px; }
+.group > .head { display: flex; gap: 10px; align-items: center; padding: 8px 12px; }
+.head button { border: 0; background: none; padding: 2px 4px; text-align: left; font-weight: 600; }
+.list { border-top: 1px solid var(--line); padding: 4px; }
+.msg { align-items: flex-start; } .msg input { margin-top: 3px; }
+.msg time { color: var(--muted); flex: none; font-variant-numeric: tabular-nums; }
+.msg .body { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+footer { display: flex; gap: 12px; align-items: center; padding: 12px 20px; background: var(--panel); border-top: 1px solid var(--line); }
+#notice { margin: 12px 20px 0; padding: 10px 14px; border: 1px solid var(--line); border-left: 4px solid var(--accent);
+  border-radius: 6px; background: var(--panel); white-space: pre-wrap; max-height: 30vh; overflow: auto; }
+#notice.bad { border-left-color: var(--danger); }
+progress { width: 100%; accent-color: var(--accent); }
+dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); width: min(420px, 90vw); padding: 20px; }
+dialog::backdrop { background: rgb(0 0 0 / .45); } dialog h2 { margin: 0 0 8px; font-size: 16px; }
+dialog input:not([type=checkbox]) { width: 100%; margin: 4px 0 16px; } dialog a { color: var(--accent); }
+#setState { min-height: 1.5em; margin: 0 0 16px; white-space: pre-wrap; } #setState.bad { color: var(--danger); } #setState.good { color: var(--accent); }
+#auto { width: min(520px, 92vw); } #auto .row label { flex: 1; } #auto .row { align-items: flex-end; flex-wrap: nowrap; }
+#auto select { width: 100%; margin: 4px 0 16px; } #autoList { max-height: 28vh; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 4px; margin: 4px 0 16px; }
+#autoList label, #autoOk { display: flex; gap: 10px; align-items: center; padding: 4px 8px; }
+#autoOk { padding: 0; margin-bottom: 16px; align-items: flex-start; } #autoOk input { margin-top: 3px; }
+#autoMsg { margin: 0 0 16px; white-space: pre-wrap; } #autoMsg.bad { color: var(--danger); } #autoMsg.good { color: var(--accent); } #autoMsg:empty { display: none; }
+#summary { margin: 0 0 12px; font-weight: 600; } dialog .row { justify-content: flex-end; }
+@media (max-width: 760px) { body { height: auto; grid-template: auto auto auto / 1fr; } #dms { max-height: 40vh; } footer { position: sticky; bottom: 0; } }
+</style>
+</head>
+<body>
+<header><h1>Slack DM 정리</h1><span id="who" class="muted grow" role="status"></span><span id="autoState" class="badge" hidden></span><button id="openAuto">자동 삭제</button><button id="openSet">설정</button></header>
+
+<aside aria-label="대화 선택">
+  <div class="tools">
+    <input id="dmSearch" type="search" placeholder="이름 검색" aria-label="이름 검색">
+    <div class="row">
+      <select id="dmKind" class="grow" aria-label="대화 종류">
+        <option value="all">모든 대화</option><option value="dm">1:1 DM</option>
+        <option value="group">그룹DM</option><option value="gone">비활성 계정</option>
+      </select>
+      <button id="refresh">새로고침</button>
+    </div>
+    <select id="dmSort" aria-label="정렬"><option value="name">이름순</option><option value="count">내 메시지 많은 순</option></select>
+    <label class="row"><input id="dmAll" type="checkbox"><span class="grow">보이는 대화 모두 선택</span><span id="dmCount" class="muted"></span></label>
+  </div>
+  <div id="dms"></div>
+</aside>
+
+<main>
+  <div class="tools">
+    <div class="row">
+      <label>시작일 <input id="after" type="date"></label>
+      <label>종료일 <input id="before" type="date"></label>
+      <select id="preset" aria-label="기간 빠른 선택">
+        <option value="">전체 기간</option><option value="30">30일 지난 것</option><option value="90">90일 지난 것</option>
+        <option value="365">1년 지난 것</option><option value="custom" hidden>직접 지정</option>
+      </select>
+      <button id="scan" class="primary" disabled>내 메시지 찾기</button>
+    </div>
+  </div>
+  <div id="notice" role="status" hidden></div>
+  <div id="results"></div>
+  <footer id="pick" hidden>
+    <input id="msgSearch" type="search" placeholder="메시지 내용 검색" aria-label="메시지 내용 검색">
+    <button id="pickAll">모두 선택</button><button id="pickNone">모두 해제</button>
+    <span id="picked" class="grow"></span>
+    <button id="del" class="danger">삭제</button>
+  </footer>
+  <footer id="busy" hidden>
+    <span id="busyText" style="flex:none"></span><progress id="bar" class="grow"></progress><button id="stop">중지</button>
+  </footer>
+</main>
+
+<dialog id="confirm"><form method="dialog">
+  <h2 id="cTitle"></h2>
+  <p>삭제한 메시지는 되돌릴 수 없습니다. <span id="cInfo"></span></p>
+  <label>계속하려면 <b id="cNum"></b>을(를) 입력하세요<input id="cInput" inputmode="numeric" autocomplete="off"></label>
+  <div class="row"><button type="button" id="cNo">취소</button><button type="button" id="cYes" class="danger" disabled>삭제</button></div>
+</form></dialog>
+
+<dialog id="settings"><form method="dialog">
+  <h2>Slack 연결 설정</h2>
+  <p><a href="https://api.slack.com/apps" target="_blank" rel="noopener noreferrer">Slack 앱 설정</a>의 OAuth &amp; Permissions에서 User OAuth Token을 복사해 넣으세요. 앱을 만드는 방법은 README.md에 있습니다.</p>
+  <label>Slack 키<input id="token" type="password" autocomplete="off" spellcheck="false"></label>
+  <p id="setState" role="status"></p>
+  <div class="row"><button type="button" id="setDel">저장된 키 삭제</button><span class="grow"></span>
+    <button type="button" id="setClose">닫기</button><button type="button" id="setCheck">연결 확인</button><button type="button" id="setSave" class="primary">저장</button></div>
+</form></dialog>
+
+<dialog id="auto"><form method="dialog">
+  <h2>자동 삭제</h2>
+  <p>아래 대화에서 조건에 맞는 내 메시지를 예약한 시각에 자동으로 삭제합니다. <b>이 프로그램(터미널의 ui 명령)이 켜져 있어야 실행되며</b>, 꺼져 있는 동안 지난 예약은 다음에 켤 때 한 번 실행됩니다. 대화를 추가하려면 이 창을 닫고 왼쪽 목록에서 고른 뒤 다시 여세요.</p>
+  <span>대상 대화 <span id="autoCount" class="muted"></span></span>
+  <div id="autoList"></div>
+  <div class="row">
+    <label>삭제할 메시지<select id="autoBy"><option value="days">오래된 메시지</option><option value="range">메시지 날짜 지정</option></select></label>
+    <label id="autoDaysBox">며칠 지난 것<input id="autoDays" type="number" min="1" max="3650" value="90"></label>
+    <label id="autoAfterBox">시작일(선택)<input id="autoAfter" type="date"></label>
+    <label id="autoBeforeBox">종료일(포함)<input id="autoBefore" type="date"></label>
+  </div>
+  <div class="row">
+    <label>실행 주기<select id="autoDay"><option value="once">한 번만</option><option value="daily" selected>매일</option><option value="1">매주 월요일</option><option value="2">매주 화요일</option><option value="3">매주 수요일</option><option value="4">매주 목요일</option><option value="5">매주 금요일</option><option value="6">매주 토요일</option><option value="0">매주 일요일</option></select></label>
+    <label id="autoDateBox" hidden>실행 날짜<input id="autoDate" type="date"></label>
+    <label>실행 시각<input id="autoTime" type="time" value="10:00"></label>
+  </div>
+  <label id="autoOk"><input id="autoAgree" type="checkbox"><span id="autoAgreeText"></span></label>
+  <p id="autoMsg" role="status"></p>
+  <div class="row"><button type="button" id="autoOff">자동 삭제 끄기</button><span class="grow"></span>
+    <button type="button" id="autoClose">닫기</button><button type="button" id="autoPreview">대상 미리보기</button><button type="button" id="autoSave" class="danger">켜기</button></div>
+</form></dialog>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const PER_MIN = 50, CHUNK = 300;
+const key = location.hash.slice(1) || sessionStorage.getItem("key") || "";
+if (location.hash) { sessionStorage.setItem("key", key); history.replaceState(null, "", "/"); }
+
+let dms = [], groups = [], running = false, scanned = false, saved = false;
+let auto = { schedule: null };
+const autoIds = new Set();
+let counts = {};  // 대화별로 마지막에 조회한 개수
+const chosen = new Set();
+const id = (g, m) => g.id + "|" + m.ts;
+const picked = new Set();
+
+function el(tag, props = {}, ...kids) {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids); return e;
+}
+async function api(path, body) {
+  let r;
+  try {
+    r = await fetch("/api/" + path, { method: body ? "POST" : "GET", headers: { "X-Key": key }, body: body && JSON.stringify(body) });
+  } catch { throw new Error("프로그램에 연결할 수 없습니다. 터미널에서 ui 명령이 실행 중인지 확인하세요."); }
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error);
+  return data;
+}
+function notice(text, bad) { $("notice").hidden = !text; $("notice").textContent = text || ""; $("notice").className = bad ? "bad" : ""; }
+
+// ---- 대화 목록 ----
+function visibleDms() {
+  const q = $("dmSearch").value.trim().toLowerCase(), k = $("dmKind").value;
+  const list = dms.filter(d => d.label.toLowerCase().includes(q) &&
+    (k === "all" || (k === "dm" && d.kind === "DM") || (k === "group" && d.kind !== "DM") || (k === "gone" && d.deactivated)));
+  const n = d => counts[d.id]?.n ?? -1;  // 조회한 적 없는 대화는 맨 뒤
+  return $("dmSort").value === "count" ? list.sort((a, b) => n(b) - n(a)) : list;
+}
+const periodOf = c => c.after || c.before ? `${c.after || "처음"}부터 ${c.before || "조회 시점"}까지` : "전체 기간";
+function countText(c) {
+  const day = when(c.at).slice(0, 10), [y, m, d] = day.split("-");
+  const short = +y === new Date().getFullYear() ? `${+m}/${+d}` : day;
+  return `${c.n.toLocaleString()}개 (${short} 조회${c.after || c.before ? ", 일부 기간" : ""})`;
+}
+function drawDms() {
+  const list = visibleDms();
+  $("dms").replaceChildren(...list.map(d => {
+    const box = el("input", { type: "checkbox", checked: chosen.has(d.id) });
+    box.onchange = () => { box.checked ? chosen.add(d.id) : chosen.delete(d.id); syncDms(); };
+    const c = counts[d.id], name = el("span", { className: "name", textContent: d.label });
+    if (c) name.append(el("span", { className: "count", textContent: countText(c) }));
+    return el("label", { title: `${d.label} (${d.id})` + (c ? `\n${when(c.at)} 조회, ${periodOf(c)}` : "") }, box, name,
+      el("span", { className: "tag", textContent: [d.deactivated ? "비활성" : d.kind === "DM" ? "" : "그룹", ].filter(Boolean).join(", ") }),
+      ...(auto.schedule?.next_at && auto.schedule.dms.some(x => x.id === d.id) ? [el("span", { className: "badge", textContent: "자동 삭제 적용 중" })] : []));
+  }));
+  if (!list.length) $("dms").append(el("p", { className: "muted", style: "padding:0 8px", textContent: "해당하는 대화가 없습니다." }));
+  syncDms();
+}
+function syncDms() {
+  const list = visibleDms(), n = list.filter(d => chosen.has(d.id)).length;
+  $("dmAll").checked = n > 0 && n === list.length; $("dmAll").indeterminate = n > 0 && n < list.length;
+  $("dmCount").textContent = chosen.size + "개 선택";
+  $("scan").disabled = running || !chosen.size;
+}
+async function loadDms(refresh) {
+  $("refresh").disabled = true;
+  $("dms").replaceChildren(el("p", { className: "muted", style: "padding:0 8px", textContent: "대화 목록을 불러오는 중…" }));
+  try {
+    const r = await (refresh ? api("refresh", {}) : api("dms"));
+    counts = await api("counts"); showAuto(await api("schedule"));
+    dms = r.dms.sort((a, b) => a.label.localeCompare(b.label, "ko"));
+    const ids = new Set(dms.map(d => d.id));
+    for (const c of chosen) if (!ids.has(c)) chosen.delete(c);
+  } catch (e) { notice(e.message, true); }
+  $("refresh").disabled = running; drawDms();
+}
+
+// ---- 메시지 ----
+const matches = g => { const q = $("msgSearch").value.trim().toLowerCase(); return q ? g.msgs.filter(m => m.text.toLowerCase().includes(q)) : g.msgs; };
+const when = ts => { const d = new Date(ts * 1000), p = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+
+function drawResults() {
+  const box = $("results"); box.replaceChildren();
+  const empty = t => box.append(el("p", { className: "empty", textContent: t }));
+  if (!groups.length) empty(scanned ? "조건에 맞는 내 메시지가 없습니다." : "왼쪽에서 대화를 고르고 기간을 정한 뒤 ‘내 메시지 찾기’를 누르세요. 삭제 전에 메시지를 하나씩 확인할 수 있습니다.");
+  else box.append(el("p", { id: "summary", textContent: `${counts[groups[0].id] ? periodOf(counts[groups[0].id]) + ", " : ""}대화 ${groups.length}개에서 내 메시지 ${groups.reduce((s, g) => s + g.msgs.length, 0).toLocaleString()}개` }));
+  let shown = 0;
+  for (const g of groups) {
+    const msgs = matches(g); if (!msgs.length) continue; shown++;
+    const all = el("input", { type: "checkbox", ariaLabel: g.label + " 메시지 모두 선택" });
+    const count = el("span", { className: "muted" }), list = el("div", { className: "list" });
+    const toggle = el("button", { className: "name", textContent: g.label });
+    const sync = () => {
+      const n = msgs.filter(m => picked.has(id(g, m))).length;
+      all.checked = n === msgs.length; all.indeterminate = n > 0 && n < msgs.length;
+      count.textContent = `${n} / ${msgs.length}개`; syncPicked();
+    };
+    let drawn = 0;
+    const more = () => {
+      const next = msgs.slice(drawn, drawn + CHUNK); drawn += next.length;
+      list.append(...next.map(m => {
+        const c = el("input", { type: "checkbox", checked: picked.has(id(g, m)) });
+        c.onchange = () => { c.checked ? picked.add(id(g, m)) : picked.delete(id(g, m)); sync(); };
+        const extra = [m.reply && "스레드 답글", m.files && `파일 ${m.files}개`].filter(Boolean).join(", ");
+        return el("label", { className: "msg" }, c, el("time", { textContent: when(m.ts) }),
+          el("span", { className: "body", textContent: m.text || "(내용 없음)" }), el("span", { className: "tag", textContent: extra }));
+      }));
+      if (drawn < msgs.length) { const b = el("button", { textContent: `더 보기 (${msgs.length - drawn}개 남음)` }); b.onclick = () => { b.remove(); more(); }; list.append(b); }
+    };
+    const open = () => { if (!drawn) more(); list.hidden = !g.open; toggle.ariaExpanded = String(g.open); };
+    g.open ??= groups.length <= 5;
+    toggle.onclick = () => { g.open = !g.open; open(); };
+    all.onchange = () => { for (const m of msgs) all.checked ? picked.add(id(g, m)) : picked.delete(id(g, m)); list.replaceChildren(); drawn = 0; open(); sync(); };
+    box.append(el("section", { className: "group" }, el("div", { className: "head" }, all, toggle, count), list));
+    open(); sync();
+  }
+  if (groups.length && !shown) empty("검색어가 들어간 메시지가 없습니다.");
+  syncPicked();
+}
+function syncPicked() {
+  $("pick").hidden = running || !groups.length;
+  $("picked").textContent = picked.size ? `${picked.size}개 선택, 삭제에 약 ${Math.ceil(picked.size / PER_MIN)}분` : "선택한 메시지 없음";
+  $("del").textContent = picked.size ? `${picked.size}개 삭제` : "삭제"; $("del").disabled = !picked.size;
+  const f = $("msgSearch").value.trim();
+  $("pickAll").textContent = f ? "검색 결과 선택" : "모두 선택"; $("pickNone").textContent = f ? "검색 결과 해제" : "모두 해제";
+}
+async function loadResults(keep) {
+  groups = await api("results"); counts = await api("counts"); scanned = true;
+  const ids = groups.flatMap(g => g.msgs.map(m => id(g, m)));
+  if (keep) { const s = new Set(ids); for (const p of picked) if (!s.has(p)) picked.delete(p); }
+  else { picked.clear(); ids.forEach(i => picked.add(i)); }
+  drawResults(); drawDms();
+}
+
+// ---- 작업 진행 ----
+function setRunning(on) { running = on; $("busy").hidden = !on; $("results").inert = on; $("stop").disabled = false; $("refresh").disabled = on; syncSet(); syncDms(); syncPicked(); }
+async function watch() {
+  setRunning(true);
+  let j;
+  try {
+    for (;;) {
+      j = await api("job");
+      const del = j.kind !== "scan";
+      $("bar").max = j.total || 1; $("bar").value = j.done;
+      $("busyText").textContent = (j.kind === "auto" ? "자동 삭제 중 " : del ? "삭제 중 " : "대화 조회 중 ") + `${j.done} / ${j.total}` + (del ? `, 약 ${Math.ceil((j.total - j.done) / PER_MIN)}분 남음` : "");
+      if (!j.running) break;
+      await new Promise(r => setTimeout(r, 500));
+    }
+    const del = j.kind !== "scan";
+    if (j.kind === "auto") showAuto(await api("schedule"));
+    await loadResults(del);
+    if (!del && (j.cancelled || j.error)) { scanned = false; drawResults(); }
+    const ok = j.done - j.failed.length, lines = [];
+    if (del) lines.push(`${j.kind === "auto" ? "자동 삭제: " : ""}${ok}개를 삭제했습니다.` + (j.cancelled ? " 나머지는 중지했습니다." : ""));
+    else if (j.cancelled) lines.push("조회를 중지했습니다.");
+    if (j.error) lines.push("오류로 멈췄습니다: " + j.error);
+    if (j.warning) lines.push(j.warning);
+    if (j.failed.length) lines.push(`${j.failed.length}개는 삭제하지 못했습니다.`, ...j.failed.map(f => `- ${f.label}: ${f.text || "(내용 없음)"} [${f.error}]`));
+    notice(lines.join("\n"), j.error || j.warning || j.failed.length);
+  } catch (e) { notice(e.message, true); }
+  setRunning(false);
+}
+async function run(path, body) {
+  notice(""); setRunning(true);  // 응답을 기다리는 동안에도 다른 작업을 막는다
+  try { await api(path, body); } catch (e) { setRunning(false); return notice(e.message, true); }
+  await watch();
+}
+
+// ---- 설정 ----
+function setState(text, cls) { $("setState").textContent = text; $("setState").className = cls || ""; }
+function syncSet(busy) {
+  $("token").placeholder = saved ? "저장된 키 사용 중 (바꾸려면 새 키 입력)" : "xoxp-로 시작하는 키";
+  const typed = !!$("token").value.trim();
+  $("setCheck").disabled = busy || !(typed || saved); $("setSave").disabled = busy || running || !typed;
+  $("setDel").disabled = busy || running || !saved;
+}
+function showAccount(r) { saved = r.saved; $("who").textContent = r.user ? `${r.user} @ ${r.team} 연결됨` : "연결 안 됨"; syncSet(); }
+const okText = r => `연결됨: ${r.user} @ ${r.team}`;
+function report(r, prefix) {
+  if (r.missing.length) setState(`${prefix}\n부족한 권한: ${r.missing.join(", ")}\nSlack 앱에 권한을 추가하고 다시 설치하세요.`, "bad");
+  else setState(prefix, "good");
+}
+async function settle(text, work) {
+  setState(text); syncSet(true);
+  try { await work(); } catch (e) { setState(e.message, "bad"); }
+  syncSet();
+}
+function resetData() { showAuto({ schedule: null }); dms = []; groups = []; counts = {}; scanned = false; chosen.clear(); picked.clear(); notice(""); drawResults(); drawDms(); }
+function openSettings() { $("token").value = ""; setState(""); syncSet(); $("settings").showModal(); }
+
+// ---- 자동 삭제 ----
+const whatText = s => s.days != null ? `${s.days}일 지난` : `${s.after || "처음"}부터 ${s.before}까지 보낸`;
+const REPEAT = { daily: "매일", weekly: "매주", once: "한 번" };
+function showAuto(r) {
+  auto = r; const s = r.schedule, l = r.last, bad = s && l && (l.errors.length || l.failed), b = $("autoState");
+  b.hidden = !s; b.className = bad ? "badge bad" : "badge"; if (!s) return;
+  b.textContent = (s.next_at ? `자동 삭제 적용 중, ${REPEAT[s.repeat]}, 다음 실행 ${when(s.next_at).slice(5)}` : "예약 삭제 끝남") + (bad ? " (지난 실행에 문제 있음)" : "");
+  b.title = `대화 ${s.dms.length}개, ${whatText(s)} 내 메시지`;
+}
+function autoMsg(text, cls) { $("autoMsg").textContent = text; $("autoMsg").className = cls || ""; }
+function autoStatus() {
+  const s = auto.schedule, l = auto.last;
+  if (!s) return autoMsg("");
+  const next = s.next_at ? `적용 중입니다. 다음 실행 ${when(s.next_at)}` : "예약한 삭제가 끝났습니다.";
+  if (!l) return autoMsg(next, "good");
+  autoMsg([next, `마지막 실행 ${when(l.at)}: ${l.deleted}개 삭제` + (l.failed ? `, ${l.failed}개 실패` : ""), ...l.errors].join("\n"), l.errors.length || l.failed ? "bad" : "good");
+}
+const autoWhat = () => $("autoBy").value === "range"
+  ? { days: null, after: $("autoAfter").value || null, before: $("autoBefore").value }
+  : { days: +$("autoDays").value, after: null, before: null };
+function syncAuto(busy) {
+  const once = $("autoDay").value === "once"; $("autoDateBox").hidden = !once;
+  const c = autoWhat(), range = c.days === null;
+  $("autoDaysBox").hidden = range; $("autoAfterBox").hidden = $("autoBeforeBox").hidden = !range;
+  const ok = range ? !!c.before && (!c.after || c.after <= c.before) : Number.isInteger(c.days) && c.days >= 1 && c.days <= 3650;
+  $("autoCount").textContent = autoIds.size + "개";
+  $("autoAgreeText").textContent = `${once ? "예약한 시각에" : "실행할 때마다"} 확인 없이, ${ok ? whatText(c) : "(조건을 입력하세요)"} 내 메시지가 영구 삭제되는 것을 이해했습니다. ${range ? "" : (once ? "" : "첫 실행에서는 ") + "그동안 쌓인 메시지도 모두 삭제됩니다."}`;
+  $("autoSave").textContent = auto.schedule ? "변경 저장" : "켜기";
+  $("autoSave").disabled = busy || !ok || !autoIds.size || !$("autoTime").value || (once && !$("autoDate").value) || !$("autoAgree").checked;
+  $("autoPreview").disabled = busy || running || !ok || !autoIds.size;
+  $("autoOff").disabled = busy || !auto.schedule;
+}
+async function openAuto() {
+  if (!saved) return openSettings();
+  try { showAuto(await api("schedule")); } catch (e) { return notice(e.message, true); }
+  const s = auto.schedule, old = new Set(s ? s.dms.map(d => d.id) : []);
+  autoIds.clear();
+  const list = dms.filter(d => old.has(d.id) || chosen.has(d.id));
+  $("autoList").replaceChildren(...list.map(d => {
+    autoIds.add(d.id);
+    const c = el("input", { type: "checkbox", checked: true });
+    c.onchange = () => { c.checked ? autoIds.add(d.id) : autoIds.delete(d.id); $("autoAgree").checked = false; syncAuto(); };
+    return el("label", {}, c, el("span", { className: "name", textContent: d.label }), el("span", { className: "tag", textContent: s && !old.has(d.id) ? "새로 추가" : "" }));
+  }));
+  if (!list.length) $("autoList").append(el("p", { className: "muted", style: "margin:4px 8px", textContent: "선택한 대화가 없습니다." }));
+  if (s) {
+    $("autoBy").value = s.days != null ? "days" : "range"; $("autoDays").value = s.days ?? 90;
+    $("autoAfter").value = s.after || ""; $("autoBefore").value = s.before || ""; $("autoDay").value = s.repeat === "weekly" ? s.weekday : s.repeat; $("autoDate").value = s.date || ""; $("autoTime").value = s.time; }
+  $("autoAgree").checked = false; autoStatus(); syncAuto(); $("auto").showModal();
+}
+async function autoCall(text, path, body, done) {
+  autoMsg(text); syncAuto(true);
+  try { showAuto(await api(path, body)); $("autoAgree").checked = false; autoMsg(done, "good"); drawDms(); }
+  catch (e) { autoMsg(e.message, "bad"); try { showAuto(await api("schedule")); } catch {} }
+  syncAuto();
+}
+
+// ---- 이벤트 ----
+$("openAuto").onclick = openAuto;
+$("autoClose").onclick = () => $("auto").close();
+$("auto").querySelector("form").onsubmit = e => e.preventDefault();
+$("autoDays").oninput = $("autoAfter").oninput = $("autoBefore").oninput = $("autoBy").onchange = () => { $("autoAgree").checked = false; syncAuto(); };
+$("autoDay").onchange = () => { $("autoAgree").checked = false; syncAuto(); };
+$("autoTime").oninput = $("autoDate").oninput = $("autoAgree").onchange = () => syncAuto();
+$("autoSave").onclick = () => {
+  const v = $("autoDay").value, repeat = v === "once" || v === "daily" ? v : "weekly";
+  autoCall("저장하는 중…", "schedule", { ids: [...autoIds], ...autoWhat(), time: $("autoTime").value, repeat,
+    weekday: repeat === "weekly" ? +v : null, date: repeat === "once" ? $("autoDate").value : null }, "저장했습니다. 자동 삭제 적용 중입니다.");
+};
+setInterval(async () => {  // 예약 실행이 시작되거나 끝난 것을 화면에 반영
+  if (running || !saved || $("auto").open) return;
+  try { const r = await api("schedule"); if (running) return;
+    const ended = r.last && r.last.at !== auto.last?.at;  // 확인하는 사이에 시작해서 끝난 경우
+    showAuto(r); if (r.running || ended) watch();
+  } catch {}
+}, 5000);
+$("autoOff").onclick = () => autoCall("끄는 중…", "schedule/off", {}, "자동 삭제를 껐습니다.");
+$("autoPreview").onclick = () => {
+  $("auto").close(); chosen.clear(); autoIds.forEach(i => chosen.add(i)); drawDms();
+  const c = autoWhat(), d = new Date(); d.setDate(d.getDate() - c.days - 1);
+  $("after").value = c.after || ""; $("before").value = c.before || when(d / 1000).slice(0, 10); $("preset").value = "custom"; $("scan").click();
+};
+$("openSet").onclick = openSettings;
+$("setClose").onclick = () => $("settings").close();
+$("settings").onclose = () => { $("token").value = ""; };
+$("token").oninput = () => { setState(""); syncSet(); };
+$("settings").querySelector("form").onsubmit = e => e.preventDefault();
+$("setCheck").onclick = () => settle("Slack에 연결하는 중…", async () => {
+  const token = $("token").value.trim(), r = await api("check", { token });
+  report(r, okText(r) + (token ? " (아직 저장하지 않음)" : ""));
+  if (!token) { showAccount(r); if (!dms.length && !running) loadDms(); }
+});
+$("setSave").onclick = () => settle("확인하고 저장하는 중…", async () => {
+  const r = await api("login", { token: $("token").value });
+  $("token").value = ""; resetData(); showAccount(r); report(r, "저장했습니다. " + okText(r)); loadDms();
+});
+$("setDel").onclick = () => { if (confirm("이 Mac의 키체인에서 Slack 키를 삭제할까요?")) settle("삭제하는 중…", async () => {
+  showAccount(await api("logout", {})); resetData(); setState("저장된 키를 삭제했습니다.");
+}); };
+$("dmSearch").oninput = $("dmKind").onchange = $("dmSort").onchange = drawDms;
+$("dmAll").onchange = () => { for (const d of visibleDms()) $("dmAll").checked ? chosen.add(d.id) : chosen.delete(d.id); drawDms(); };
+$("refresh").onclick = () => loadDms(true);
+$("preset").onchange = () => {
+  const n = $("preset").value; $("after").value = "";
+  if (!n) { $("before").value = ""; return; }
+  const d = new Date(); d.setDate(d.getDate() - n - 1);  // 종료일은 그날을 포함하므로 하루 더 뺀다
+  $("before").value = when(d / 1000).slice(0, 10);
+};
+$("after").onchange = $("before").onchange = () => { $("preset").value = $("after").value || $("before").value ? "custom" : ""; };
+$("scan").onclick = () => { $("msgSearch").value = ""; run("scan", { ids: [...chosen], after: $("after").value, before: $("before").value }); };
+$("msgSearch").oninput = drawResults;
+const pickAll = on => { for (const g of groups) for (const m of matches(g)) on ? picked.add(id(g, m)) : picked.delete(id(g, m)); drawResults(); };
+$("pickAll").onclick = () => pickAll(true); $("pickNone").onclick = () => pickAll(false);
+$("stop").onclick = () => { $("stop").disabled = true; api("cancel", {}).catch(e => notice(e.message, true)); };
+$("del").onclick = () => {
+  const n = picked.size, chats = new Set([...picked].map(p => p.split("|")[0])).size;
+  $("cTitle").textContent = `메시지 ${n}개를 삭제할까요?`; $("cInfo").textContent = `대화 ${chats}개에서 삭제하며 약 ${Math.ceil(n / PER_MIN)}분 걸립니다.`;
+  $("cNum").textContent = n; $("cInput").value = ""; $("cYes").disabled = true; $("confirm").showModal(); $("cInput").focus();
+};
+$("cInput").oninput = () => { $("cYes").disabled = $("cInput").value.trim() !== String(picked.size); };
+$("cNo").onclick = () => $("confirm").close();
+$("cYes").onclick = () => { $("confirm").close(); run("delete", { items: [...picked].map(p => p.split("|")) }); };
+$("confirm").querySelector("form").onsubmit = e => { e.preventDefault(); if (!$("cYes").disabled) $("cYes").click(); };
+
+drawResults();
+(async () => {
+  try {
+    const r = await api("check", {}); showAccount(r); drawDms();
+    if (!r.saved) return openSettings();
+    if (r.missing.length) notice("부족한 권한이 있어 일부 기능이 실패할 수 있습니다: " + r.missing.join(", "), true);
+  } catch (e) { saved = true; $("who").textContent = "연결 실패"; drawDms(); syncSet(); return notice(e.message + "\n설정에서 키와 연결을 확인하세요.", true); }
+  await loadDms();
+  try { const j = await api("job"); if (j.running) await watch(); else if (j.kind) await loadResults(true); } catch (e) { notice(e.message, true); }
+})();
+</script>
+</body>
+</html>
