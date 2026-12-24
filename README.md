@@ -105,6 +105,7 @@ Minimum time to delete, calculated from the request interval:
 ## Limitations
 
 - You cannot delete messages sent by other people.
+- Conversations that Slack does not let you open (such as `channel_not_found`) are skipped and listed by name. The rest are still processed.
 - Deletion cannot be undone.
 - Only messages are deleted. Files you attached stay in Slack.
 - If your workspace restricts message deletion or app installation, you need an administrator's approval.

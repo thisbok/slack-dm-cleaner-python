@@ -34,6 +34,7 @@ REPLIES = [HISTORY[3], {"ts": "350.0", "user": "ME", "text": "reply"},
 
 class Fake(BaseHTTPRequestHandler):
     deleted, calls, throttled = [], [], False
+    broken = {}  # 대화 내용을 조회하면 돌려줄 오류 {대화: 오류 코드}
 
     def log_message(self, *a):
         pass
@@ -76,6 +77,8 @@ class Fake(BaseHTTPRequestHandler):
             out["messages"] = REPLIES
         elif m == "chat.delete":
             Fake.deleted.append((q["channel"], q["ts"]))
+        if m == "conversations.history" and q["channel"] in Fake.broken:
+            out = {"ok": False, "error": Fake.broken[q["channel"]]}
         if self.headers["Authorization"] == "Bearer xoxp-bad":
             out = {"ok": False, "error": "invalid_auth"}
         body = json.dumps(out).encode()
@@ -88,7 +91,7 @@ class Fake(BaseHTTPRequestHandler):
 
 class CleanerTest(unittest.TestCase):
     def setUp(self):
-        Fake.deleted, Fake.calls, Fake.throttled = [], [], False
+        Fake.deleted, Fake.calls, Fake.throttled, Fake.broken = [], [], False, {}
         srv = ThreadingHTTPServer(("127.0.0.1", 0), Fake)
         threading.Thread(target=srv.serve_forever, args=(0.02,), daemon=True).start()
         self.addCleanup(srv.server_close)
@@ -120,6 +123,15 @@ class CleanerTest(unittest.TestCase):
     def test_wrong_confirmation_cancels(self):
         with mock.patch("builtins.input", return_value="y"):
             self.assertEqual(self.run_cli("delete", "--all", "--execute"), 1)
+        self.assertEqual(Fake.deleted, [])
+
+    def test_unavailable_conversation_is_skipped(self):
+        Fake.broken = {"D2": "channel_not_found"}
+        self.assertEqual(self.run_cli("delete", "--all", "--execute", "--yes"), 1)
+        self.assertEqual({c for c, _ in Fake.deleted}, {"D1"})
+        Fake.broken, Fake.deleted = {"D2": "token_revoked"}, []  # 모든 대화에 해당하는 오류는 멈춘다
+        with self.assertRaises(s.SlackError):
+            self.run_cli("delete", "--all", "--execute", "--yes")
         self.assertEqual(Fake.deleted, [])
 
     def test_date_range_includes_new_reply_on_old_thread(self):
@@ -277,6 +289,18 @@ class CleanerTest(unittest.TestCase):
         self.assertEqual(self.counts(), {"D1": 3, "G1": 0, "D2": 0})
         self.assertEqual(s.COUNTS_FILE.stat().st_mode & 0o777, 0o600)
         self.assertNotIn("bye", s.COUNTS_FILE.read_text())
+
+    def test_ui_skips_unavailable_conversation(self):
+        self.start_ui()
+        self.api("dms")
+        Fake.broken = {"D2": "channel_not_found"}
+        self.scan(ids=["D1", "D2", "G1"])
+        job = self.api("job")[1]
+        self.assertEqual((job["error"], job["done"]), (None, 3))
+        self.assertIn("1개는 건너뛰었습니다", job["warning"])
+        self.assertIn("- Lee [channel_not_found]", job["warning"])
+        self.assertEqual([r["id"] for r in self.api("results")[1]], ["D1"])
+        self.assertEqual(set(self.api("counts")[1]), {"D1", "G1"})  # 모르는 개수를 0으로 적지 않는다
 
     def test_counts_cleared_or_ignored(self):
         me = {"team_id": "T1", "user_id": "ME"}

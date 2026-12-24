@@ -29,6 +29,9 @@ BULK_USERS = 50  # DM 상대가 이보다 많으면 users.list로 한꺼번에 �
 DELETABLE_SUBTYPES = {None, "file_share", "thread_broadcast", "me_message"}
 FATAL = {"invalid_auth", "not_authed", "token_revoked", "token_expired",
          "account_inactive", "missing_scope", "not_allowed_token_type"}
+# 이 대화만 열 수 없고 다른 대화는 계속할 수 있는 오류
+UNAVAILABLE = {"channel_not_found", "not_in_channel", "access_denied", "thread_not_found",
+               "method_not_supported_for_channel_type"}
 
 
 REQUIRED_SCOPES = ("chat:write", "im:read", "im:history", "mpim:read", "mpim:history", "users:read")
@@ -433,7 +436,16 @@ def find_messages(slack, channel, me, after=None, before=None):
 
 
 def scan(slack, dms, me, after=None, before=None):
-    return parallel(slack, lambda d: find_messages(slack, d["id"], me, after, before), dms)
+    """(dm, 메시지 목록)을 내보낸다. 열 수 없는 대화는 목록 대신 SlackError를 내보내고 계속한다."""
+    def find(d):
+        try:
+            return find_messages(slack, d["id"], me, after, before)
+        except SlackError as e:
+            if e.code not in UNAVAILABLE:
+                raise
+            return e
+
+    return parallel(slack, find, dms)
 
 
 def delete_messages(slack, plan):
@@ -506,8 +518,12 @@ def cmd_delete(args):
         dms = [d for d in dms if d["deactivated"]]
         print(f"비활성 계정과의 DM: {len(dms)}개")
 
-    plan = []
+    plan, skipped = [], 0
     for d, msgs in scan(slack, dms, who["user_id"], after, before):
+        if isinstance(msgs, SlackError):
+            skipped += 1
+            print(f"\n건너뜀 {d['label']} ({d['id']}): Slack에서 열 수 없는 대화입니다. {msgs}", file=sys.stderr)
+            continue
         if not msgs:
             continue
         print(f"\n[{d['kind']}] {d['label']} ({d['id']}): {len(msgs)}개")
@@ -521,7 +537,7 @@ def cmd_delete(args):
 
     if not plan:
         print("\n삭제할 메시지가 없습니다.")
-        return 0
+        return 1 if skipped else 0
     minutes = len(plan) * DELETE_INTERVAL / 60
     print(f"\n총 {len(plan)}개, 삭제에 최소 {minutes:.1f}분")
     if not args.execute:
@@ -546,8 +562,8 @@ def cmd_delete(args):
     except (SlackError, KeyboardInterrupt):
         print(f"\n{done}개 삭제 후 중단")
         raise
-    print(f"\n완료: 삭제 {done}개, 실패 {failed}개")
-    return 1 if failed else 0
+    print(f"\n완료: 삭제 {done}개, 실패 {failed}개" + (f", 건너뛴 대화 {skipped}개" if skipped else ""))
+    return 1 if failed or skipped else 0
 
 
 def cmd_schedule(args):

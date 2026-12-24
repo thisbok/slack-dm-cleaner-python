@@ -209,9 +209,11 @@ class App:
 
         def work(job, slack):
             self.results = {}
-            found = {}
+            found, skipped = {}, {}
             for d, msgs in core.scan(slack, dms, self.who["user_id"], lo, hi):
-                if msgs:
+                if isinstance(msgs, core.SlackError):
+                    skipped[d["id"]] = f"- {d['label']} [{msgs.code}]"
+                elif msgs:
                     found[d["id"]] = {"dm": d, "msgs": {m["ts"]: m for m in msgs}}
                 job["done"] += 1
             self.results = found
@@ -219,8 +221,11 @@ class App:
             self.counts = {**self.counts, **{
                 d["id"]: {"n": len(found[d["id"]]["msgs"]) if d["id"] in found else 0,
                           "after": after or None, "before": before or None, "at": now}
-                for d in dms}}
+                for d in dms if d["id"] not in skipped}}  # 열 수 없는 대화는 개수를 알 수 없다
             self._save_counts(job)
+            if skipped:
+                lines = [f"Slack에서 열 수 없는 대화 {len(skipped)}개는 건너뛰었습니다:", *skipped.values()]
+                job["warning"] = "\n".join(([job["warning"]] if job["warning"] else []) + lines)
 
         self.start("scan", len(dms), work)
 
