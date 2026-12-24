@@ -2,7 +2,7 @@
 
 **English** | [한국어](README.ko.md)
 
-> A Rust app that keeps running in the menu bar, without a terminal, is in a separate repository: [slack-dm-cleaner-app](https://github.com/thisbok/slack-dm-cleaner-app). Both share the same key and schedule, so do not run them at the same time.
+> **This Python version is no longer maintained.** Use the macOS and Windows app instead: [slack-dm-cleaner](https://github.com/thisbok/slack-dm-cleaner). On macOS it picks up the same key and schedule, so do not run both at the same time.
 
 Deletes the Slack direct messages and group DMs that you sent, including thread replies. It runs on macOS with `/usr/bin/python3` (included in the Xcode Command Line Tools) and needs no extra packages.
 

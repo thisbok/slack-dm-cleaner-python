@@ -2,7 +2,7 @@
 
 [English](README.md) | **한국어**
 
-> 터미널 없이 메뉴바에서 계속 실행되는 Rust 앱은 별도 저장소 [slack-dm-cleaner-app](https://github.com/thisbok/slack-dm-cleaner-app)에 있습니다. 키와 예약을 함께 쓰므로 둘을 동시에 켜 두지 마세요.
+> **이 Python 버전은 더 이상 관리하지 않습니다.** macOS와 Windows용 앱 [slack-dm-cleaner](https://github.com/thisbok/slack-dm-cleaner)를 사용하세요. macOS에서는 키와 예약을 그대로 이어 쓰므로 둘을 동시에 켜 두지 마세요.
 
 내가 보낸 Slack DM/그룹DM 메시지를 (스레드 답글 포함) 일괄 삭제합니다. macOS의 `/usr/bin/python3`(Xcode 명령줄 도구에 포함)로 동작하며 따로 설치할 패키지가 없습니다.
 
